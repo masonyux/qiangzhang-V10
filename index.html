@@ -472,6 +472,17 @@
     border: none !important;
     box-shadow: none !important;
   }
+  /* 信用卡账单日历：当日出账采用深海冰蓝填充（与还款日暗红区分），无描边 */
+  .cal-cell.today-stmt-blue {
+    background: #1D4E78 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .cal-cell.stmt-filled {
+    filter: saturate(0.75) hue-rotate(12deg) brightness(0.96);
+  }
+  .day-pick-cell.selected { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); font-weight: 700; }
+  .day-pick-cell.selected-stmt { background: #2F74B5; color: #FFFFFF; border-color: #2F74B5; font-weight: 700; }
   /* 选中态仅用底部小圆点指示，无彩色描边 */
   .cal-cell.selected::after {
     content: "";
@@ -1307,21 +1318,30 @@ function buildCalendarHTML(mode) {
     const filled = list.length > 0;
     const isToday = day === state.todayDay && m === CURRENT_MONTH && y === CURRENT_YEAR;
     const allPaid = isRepay && filled && list.every(x => x.paid);
-    // 两个日历当天有提醒均直接用暗红色填充、不要描边
-    const todayDarkRed = isToday && filled && !allPaid;
+    // 还款日历当日用暗红填充，信用卡账单日历当日用深海蓝填充（颜色明确区分、无描边）
+    const todayRepayRed = isRepay && isToday && filled && !allPaid;
+    const todayStmtBlue = !isRepay && isToday && filled;
 
     let bgStyle = '';
-    if (filled && !todayDarkRed) {
-      const c1 = instMap[list[0].inst].color;
-      bgStyle = list.length === 1
-        ? `background:${c1};`
-        : `background:linear-gradient(155deg, ${c1} 50%, ${instMap[list[1].inst].color} 50%);`;
+    if (filled && !todayRepayRed && !todayStmtBlue) {
+      if (isRepay) {
+        const c1 = instMap[list[0].inst].color;
+        bgStyle = list.length === 1
+          ? `background:${c1};`
+          : `background:linear-gradient(155deg, ${c1} 50%, ${instMap[list[1].inst].color} 50%);`;
+      } else {
+        // 信用卡账单日历：统一冷调静谧蓝灰系填充，与还款日历莫兰迪色系直观区分
+        const stmtBlues = ['#2B5278', '#35618A', '#2E5B84', '#3D6990', '#274B6E'];
+        const c1 = stmtBlues[day % stmtBlues.length];
+        bgStyle = `background:${c1};`;
+      }
     }
 
     const cls = [
       'cal-cell',
       filled ? 'filled' : '',
-      todayDarkRed ? 'today-dark-red' : '',
+      todayRepayRed ? 'today-dark-red' : '',
+      todayStmtBlue ? 'today-stmt-blue' : '',
       allPaid ? 'all-paid' : '',
       selDay === day ? 'selected' : '',
       isToday ? 'today' : ''
@@ -1358,7 +1378,7 @@ function buildCalendarHTML(mode) {
       <div class="card-head">
         <div>
           <div class="card-label" style="color:var(--text-1)">${isRepay ? '还款日历' : '信用卡账单日历'}</div>
-          <div style="font-size:11px;color:var(--text-2);margin-top:2px">${isRepay ? '当日待还暗红提醒 · 莫兰迪整格白字' : '当日出账暗红提醒 · 莫兰迪整格白字'}</div>
+          <div style="font-size:11px;color:var(--text-2);margin-top:2px">${isRepay ? '莫兰迪整格白字 · 当日待还暗红' : '静谧蓝调区分 · 当日出账深蓝'}</div>
         </div>
         <div class="cal-nav">
           <button class="cal-arrow" onclick="shiftMonth('${mode}', -1)">‹</button>
@@ -1590,9 +1610,10 @@ function renderCreditCards() {
                 <span class="pill-btn ${d.paid ? 'repay-jade-done' : (days <= 3 ? 'danger-soft' : 'amber-soft')}">${badgeText}</span>
               </div>
             </div>
-            <div class="info-grid">
+            <div class="info-grid cols-2">
               <div><div class="info-cell-lbl">信用总额度</div><div class="info-cell-val num">${fmt(d.granted)}</div></div>
-              <div><div class="info-cell-lbl">剩余可用额度</div><div class="info-cell-val num" style="color:var(--emerald-soft)">${fmt(avail)}</div></div>
+              <div style="text-align:right"><div class="info-cell-lbl">剩余可用额度</div><div class="info-cell-val num" style="color:var(--emerald-soft)">${fmt(avail)}</div></div>
+              <div><div class="info-cell-lbl">当前欠款（自动）</div><div class="info-cell-val num" style="color:var(--danger)">${fmt(d.remain)}</div></div>
               <div style="text-align:right"><div class="info-cell-lbl">本期应还</div><div class="info-cell-val num" style="color:var(--amber)">${fmt(d.monthly)}</div></div>
             </div>
             <div class="progress-track"><div class="progress-fill" style="width:${Math.max(4, pct)}%;background:${inst.color}"></div></div>
@@ -1896,7 +1917,7 @@ function openAddDebtModal(mode) {
   state.iconSearchQuery = '';
   state.addForm = {
     mode, inst: 'cmb', logoId: 'cmb', customIcon: '', bgTheme: 'bg_obsidian', customColor: '', customImage: '', title: '', rate: '3.6',
-    granted: '', remain: '', monthly: '', totalP: '36', paidP: '0',
+    granted: '', remain: '', avail: '', monthly: '', totalP: '36', paidP: '0',
     repayDay: 15, stmtDay: 5, disburseDate: `${CURRENT_YEAR}-${String(CURRENT_MONTH).padStart(2,'0')}-${String(CURRENT_DAY).padStart(2,'0')}`,
     maturityDate: `${CURRENT_YEAR + 1}-${String(CURRENT_MONTH).padStart(2,'0')}-${String(CURRENT_DAY).padStart(2,'0')}`
   };
@@ -1909,6 +1930,7 @@ function openEditDebtModal(id) {
   if (!item) return;
   state.editingDebtId = id;
   state.iconSearchQuery = '';
+  const ccAvail = Math.max(0, (Number(item.granted) || 0) - (Number(item.remain) || 0));
   state.addForm = {
     mode: item.cat,
     inst: item.inst,
@@ -1921,6 +1943,7 @@ function openEditDebtModal(id) {
     rate: String(item.rate ?? 3.6),
     granted: String(item.granted ?? ''),
     remain: String(item.remain ?? ''),
+    avail: String(ccAvail),
     monthly: String(item.monthly ?? ''),
     totalP: String(item.totalP ?? 12),
     paidP: String(item.paidP ?? 0),
@@ -2009,19 +2032,46 @@ function renderAddDebtBody() {
         ${(f.bgTheme || f.customColor || f.customImage) ? `<button class="pill-btn amber-soft" onclick="state.addForm.bgTheme='';state.addForm.customColor='';state.addForm.customImage='';renderAddDebtBody()">恢复默认</button>` : ''}
       </div>
     </div>`;
-  const dayPicker = (sel, field) => '<div class="day-picker-grid">' + Array.from({length:31},(_,i)=>i+1).map(d=>`<button class="day-pick-cell num ${sel===d?'selected':''}" onclick="state.addForm.${field}=${d};renderAddDebtBody()">${d}</button>`).join('') + '</div>';
+  const dayPicker = (sel, field, isStmt = false) => '<div class="day-picker-grid">' + Array.from({length:31},(_,i)=>i+1).map(d=>`<button class="day-pick-cell num ${sel===d?(isStmt?'selected-stmt':'selected'):''}" onclick="state.addForm.${field}=${d};renderAddDebtBody()">${d}</button>`).join('') + '</div>';
+  const ccAutoDebt = Math.max(0, (parseFloat(f.granted) || 0) - (parseFloat(f.avail) || 0));
   document.getElementById('addDebtBody').innerHTML = `
     <div class="form-section"><div class="form-sec-title"><span>基本信息与图标</span></div>${bankSelectHTML}<div class="form-row"><label>${isCC ? '信用卡名称' : '贷款名称'}</label><input class="form-input" value="${f.title}" placeholder="${instMap[f.inst].tag}${f.mode}" oninput="state.addForm.title=this.value" /></div>${iconPickerHTML}${bgSwatches}</div>
-    <div class="form-section"><div class="form-sec-title"><span>${isCC ? '额度与账单' : '贷款信息'}</span></div>${!isCC ? `<div class="form-row"><label>贷款年化利率 (%)</label><input class="form-input num" type="number" step="0.1" value="${f.rate}" oninput="state.addForm.rate=this.value" /></div>` : ''}<div class="form-row"><label>${isCC ? '信用总额度 (元)' : '贷款总额 (元)'}</label><input class="form-input num" type="number" value="${f.granted}" placeholder="100000" oninput="state.addForm.granted=this.value" /></div><div class="form-row"><label>${isCC ? '当前已用/欠款 (元)' : (isInst ? '剩余待还本金 (元)' : '剩余总本息 (元)')}</label><input class="form-input num" type="number" value="${f.remain}" placeholder="50000" oninput="state.addForm.remain=this.value" /></div><div class="form-row"><label>${isCC ? '本期应还 (元)' : (isInst ? '每期应还 (元)' : '每期利息应还 (元)')}</label><input class="form-input num" type="number" value="${f.monthly}" placeholder="${isInst ? '3200' : '350'}" oninput="state.addForm.monthly=this.value" /></div></div>
+    <div class="form-section">
+      <div class="form-sec-title"><span>${isCC ? '额度与账单' : '贷款信息'}</span></div>
+      ${!isCC ? `<div class="form-row"><label>贷款年化利率 (%)</label><input class="form-input num" type="number" step="0.1" value="${f.rate}" oninput="state.addForm.rate=this.value" /></div>` : ''}
+      <div class="form-row"><label>${isCC ? '信用总额度 (元)' : '贷款总额 (元)'}</label><input class="form-input num" type="number" value="${f.granted}" placeholder="100000" oninput="state.addForm.granted=this.value;${isCC ? 'updateCCAutoDebtDisplay()' : ''}" /></div>
+      ${isCC
+        ? `<div class="form-row"><label>剩余可用额度 (元)</label><input class="form-input num" type="number" value="${f.avail}" placeholder="80000" oninput="state.addForm.avail=this.value;updateCCAutoDebtDisplay()" /></div>
+           <div class="form-row"><label>当前欠款（自动计算）</label><span id="ccAutoDebtVal" class="num" style="font-weight:700;color:var(--danger);font-size:14px">${fmt(ccAutoDebt)}</span></div>`
+        : `<div class="form-row"><label>${isInst ? '剩余待还本金 (元)' : '剩余总本息 (元)'}</label><input class="form-input num" type="number" value="${f.remain}" placeholder="50000" oninput="state.addForm.remain=this.value" /></div>`}
+      <div class="form-row"><label>${isCC ? '本期应还 (元)' : (isInst ? '每期应还 (元)' : '每期利息应还 (元)')}</label><input class="form-input num" type="number" value="${f.monthly}" placeholder="${isInst ? '3200' : '350'}" oninput="state.addForm.monthly=this.value" /></div>
+    </div>
     ${isInst ? `<div class="form-section"><div class="form-sec-title"><span>还款进度</span><span style="color:var(--amber)">自动计算剩余期数</span></div><div class="form-row"><label>总期数 (期)</label><input class="form-input num" type="number" value="${f.totalP}" oninput="state.addForm.totalP=this.value;renderAddDebtBody()" /></div><div class="form-row"><label>已还期数 (期)</label><input class="form-input num" type="number" value="${f.paidP}" oninput="state.addForm.paidP=this.value;renderAddDebtBody()" /></div><div class="form-row"><label>剩余期数</label><span class="num" style="font-weight:700;color:var(--amber)">${remP} 期</span></div></div>` : ''}
-    <div class="form-section"><div class="form-sec-title"><span>每月还款日（点选日历）</span><span style="color:var(--amber)">每月 ${f.repayDay} 日</span></div>${dayPicker(f.repayDay, 'repayDay')}${isCC ? `<div class="form-sec-title" style="margin-top:12px"><span>每月账单日（点选日历）</span><span style="color:var(--amber)">每月 ${f.stmtDay} 日</span></div>${dayPicker(f.stmtDay, 'stmtDay')}` : ''}${isInst ? `<div class="form-row" style="margin-top:12px"><label>放款日期</label><input class="form-input num" type="date" value="${f.disburseDate}" oninput="state.addForm.disburseDate=this.value" /></div>` : ''}${!isCC && !isInst ? `<div class="form-row" style="margin-top:12px"><label>最后还款时间</label><input class="form-input num" type="date" value="${f.maturityDate}" oninput="state.addForm.maturityDate=this.value" /></div>` : ''}</div>
+    <div class="form-section">
+      <div class="form-sec-title"><span>每月还款日（点选日历）</span><span style="color:var(--amber)">每月 ${f.repayDay} 日</span></div>
+      ${dayPicker(f.repayDay, 'repayDay', false)}
+      ${isCC ? `<div class="form-sec-title" style="margin-top:12px"><span>每月账单日（点选日历）</span><span style="color:#5BA4E6">每月 ${f.stmtDay} 日</span></div>${dayPicker(f.stmtDay, 'stmtDay', true)}` : ''}
+      ${isInst ? `<div class="form-row" style="margin-top:12px"><label>放款日期</label><input class="form-input num" type="date" value="${f.disburseDate}" oninput="state.addForm.disburseDate=this.value" /></div>` : ''}
+      ${!isCC && !isInst ? `<div class="form-row" style="margin-top:12px"><label>最后还款时间</label><input class="form-input num" type="date" value="${f.maturityDate}" oninput="state.addForm.maturityDate=this.value" /></div>` : ''}
+    </div>
     <button class="cta-full" onclick="saveNewDebt()">${state.editingDebtId ? '保存修改' : '保存这笔' + f.mode}</button>`;
+}
+function updateCCAutoDebtDisplay() {
+  const el = document.getElementById('ccAutoDebtVal');
+  if (!el) return;
+  const g = parseFloat(state.addForm.granted) || 0;
+  const a = parseFloat(state.addForm.avail) || 0;
+  el.textContent = fmt(Math.max(0, g - a));
 }
 function saveNewDebt() {
   const f = state.addForm;
+  const grantedVal = parseFloat(f.granted) || 0;
+  const remainVal = f.mode === '信用卡'
+    ? Math.max(0, grantedVal - (parseFloat(f.avail) || 0))
+    : (parseFloat(f.remain) || 0);
   const payload = {
     inst: f.inst, logoId: f.logoId || f.inst, customIcon: f.customIcon || '', bgTheme: f.bgTheme || '', customColor: f.customColor || '', customImage: f.customImage || '', title: f.title.trim() || (instMap[f.inst].tag + f.mode), cat: f.mode,
-    granted: parseFloat(f.granted) || 0, remain: parseFloat(f.remain) || 0, monthly: parseFloat(f.monthly) || 0,
+    granted: grantedVal, remain: remainVal, monthly: parseFloat(f.monthly) || 0,
     rate: parseFloat(f.rate) || 0, totalP: parseInt(f.totalP) || 12, paidP: parseInt(f.paidP) || 0,
     repayDay: f.repayDay, stmtDay: f.mode === '信用卡' ? f.stmtDay : undefined,
     disburseDate: f.disburseDate, maturityDate: f.maturityDate
