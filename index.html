@@ -510,6 +510,21 @@
   .bento-card.colored-card .progress-track { background: rgba(255,255,255,0.22); }
   .bento-card.colored-card .info-grid { border-top-color: rgba(255,255,255,0.18); }
   .bento-card.colored-card .edit-card-btn { background: rgba(255,255,255,0.22) !important; color: #FFFFFF !important; }
+  .card-footer-meta {
+    font-size: 11.5px; font-weight: 600; color: var(--text-2); letter-spacing: 0.01em;
+  }
+  .bento-card.colored-card .card-footer-meta {
+    color: rgba(255, 255, 255, 0.94) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .card-util-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 600; color: var(--text-2);
+    margin-top: 9px; margin-bottom: 4px;
+  }
+  .bento-card.colored-card .card-util-row {
+    color: rgba(255, 255, 255, 0.90);
+  }
   .swatch-dot {
     width: 18px; height: 18px; border-radius: 50%;
     border: 1.5px solid rgba(255,255,255,0.22); cursor: pointer;
@@ -517,9 +532,12 @@
   .swatch-dot.active { border-color: var(--amber); transform: scale(1.18); }
   .palette-toggle-btn {
     width: 28px; height: 28px; border-radius: 50%;
-    border: none; background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.12);
     color: var(--text-1); font-size: 11px;
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .bento-card.colored-card .palette-toggle-btn {
+    background: rgba(255,255,255,0.18); color: #FFFFFF; border-color: rgba(255,255,255,0.24);
   }
 
   /* Calendars: High-Visibility Today Badge + Bank Brand Color Recognition */
@@ -896,6 +914,7 @@ const INSTITUTIONS = [
   { id: 'nbcb', group: '城商行', name: '宁波银行', tag: '宁波', color: '#C96D24', official: '#EA580C', kw: 'nbcb ningbo nb 宁来花 容易贷' },
   { id: 'njcb', group: '城商行', name: '南京银行', tag: '南京', color: '#BA3636', official: '#D32F2F', kw: 'njcb nanjing nj 鑫梦享' },
   { id: 'hzbank', group: '城商行', name: '杭州银行', tag: '杭州', color: '#266BA6', official: '#0070C0', kw: 'hzbank hangzhou hz 公鸡贷' },
+  { id: 'gzcb', group: '城商行', name: '广州银行', tag: '广州', color: '#B8333A', official: '#C8102E', kw: 'gzcb gzbank guangzhou gz 广州银行 广银' },
   { id: 'hsb', group: '城商行', name: '徽商银行', tag: '徽商', color: '#A8383B', official: '#B91C1C', kw: 'hsb huishang hs 徽享贷' },
   // 互联网银行与消费金融
   { id: 'webank', group: '互联网 / 消金', name: '微众银行', tag: '微粒贷', color: '#2563EB', official: '#1D4ED8', kw: 'webank weizhong weilidai 微信 微粒贷' },
@@ -913,6 +932,23 @@ const INSTITUTIONS = [
 const instMap = Object.fromEntries(INSTITUTIONS.map(i => [i.id, i]));
 function getInstMeta(id) {
   return instMap[id] || INSTITUTIONS[0];
+}
+function getDebtInstMeta(d) {
+  if (!d) return INSTITUTIONS[0];
+  const base = getInstMeta(d.inst);
+  if (d.title && !d.title.includes(base.tag) && !d.title.includes(base.name)) {
+    const byTitle = INSTITUTIONS.find(i => d.title.includes(i.name) || (i.tag.length >= 2 && d.title.includes(i.tag)));
+    if (byTitle) return byTitle;
+  }
+  if (d.logoId && d.logoId !== d.inst) {
+    if (instMap[d.logoId]) return instMap[d.logoId];
+    const logoObj = localLogoMap[d.logoId];
+    if (logoObj) {
+      const byLogo = INSTITUTIONS.find(i => i.name === logoObj.name || i.tag === logoObj.tag);
+      if (byLogo) return byLogo;
+    }
+  }
+  return base;
 }
 
 // MOZE 风格固定收支类型（配矢量 SVG 图标与 MOZE 柔和语义配色）
@@ -1385,7 +1421,7 @@ function deleteDailyRecord(id) {
 function toggleSwatch(id) { state.openSwatchId = state.openSwatchId === id ? null : id; render(); }
 
 const ICO_TRASH = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`;
-const ICO_PALETTE = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>`;
+const ICO_PALETTE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v3M20.5 4.5h-3M5 18v3M6.5 19.5h-3"/></svg>`;
 const ICO_CLOCK = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`;
 const ICO_IMAGE = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>`;
 
@@ -1452,7 +1488,7 @@ function buildExpandedTopReminderHTML() {
       ${upcoming.map(item => {
         const d = daysUntil(item.repayDay, false);
         const when = d === 0 ? '今日到期' : (d === 1 ? '明日到期' : `${d}天后还`);
-        const meta = getInstMeta(item.inst);
+        const meta = getDebtInstMeta(item);
         return `
           <div class="dark-red-row" onclick="switchTab('${item.cat === '信用卡' ? 'credit' : 'loans'}')">
             <div style="display:flex;align-items:center;gap:7px;min-width:0">
@@ -1500,26 +1536,28 @@ function buildCalendarHTML(mode) {
     let bankLabels = '';
 
     if (filled) {
-      const c1 = getInstMeta(list[0].inst).official || getInstMeta(list[0].inst).color;
-      const c2 = list.length > 1 ? (getInstMeta(list[1].inst).official || getInstMeta(list[1].inst).color) : c1;
+      const m0 = getDebtInstMeta(list[0]);
+      const c1 = m0.official || m0.color;
+      const m1 = list.length > 1 ? getDebtInstMeta(list[1]) : m0;
+      const c2 = m1.official || m1.color;
       if (isRepay) {
         if (!todayRepayRed) {
           bgStyle = list.length === 1
             ? `background:linear-gradient(155deg, ${c1}E8 0%, ${c1}B8 100%);`
             : `background:linear-gradient(145deg, ${c1}E6 48%, ${c2}E6 52%);`;
         }
-        bankLabels = list.slice(0, 2).map(d => `<span class="cal-bank-txt">${getInstMeta(d.inst).tag}</span>`).join('') +
+        bankLabels = list.slice(0, 2).map(d => `<span class="cal-bank-txt">${getDebtInstMeta(d).tag}</span>`).join('') +
           (list.length > 2 ? `<span class="cal-bank-txt" style="opacity:0.9">+${list.length - 2}</span>` : '');
       } else {
         if (!todayStmtBlue) {
           bgStyle = `background:${c1}22;border-color:${c1}45;`;
           topBarHTML = `<span class="cal-stmt-topbar" style="background:${list.length > 1 ? `linear-gradient(90deg, ${c1} 50%, ${c2} 50%)` : c1}"></span>`;
           bankLabels = list.slice(0, 2).map(d => {
-            const bm = getInstMeta(d.inst);
+            const bm = getDebtInstMeta(d);
             return `<span class="cal-stmt-pill" style="background:${bm.official || bm.color}">${bm.tag}</span>`;
           }).join('') + (list.length > 2 ? `<span style="font-size:8.5px;font-weight:700;color:var(--text-2)">+${list.length - 2}</span>` : '');
         } else {
-          bankLabels = list.slice(0, 2).map(d => `<span class="cal-bank-txt">${getInstMeta(d.inst).tag}</span>`).join('') +
+          bankLabels = list.slice(0, 2).map(d => `<span class="cal-bank-txt">${getDebtInstMeta(d).tag}</span>`).join('') +
             (list.length > 2 ? `<span class="cal-bank-txt" style="opacity:0.9">+${list.length - 2}</span>` : '');
         }
       }
@@ -1545,7 +1583,7 @@ function buildCalendarHTML(mode) {
   const drawerItems = dayList.length === 0
     ? `<div style="font-size:12px;color:var(--text-3);padding:6px 0">${isRepay ? '当日无还款计划，轻松喘口气。' : '当日无信用卡出账单。'}</div>`
     : dayList.map(d => {
-      const bm = getInstMeta(d.inst);
+      const bm = getDebtInstMeta(d);
       return `
       <div class="cal-drawer-item">
         <div style="display:flex;align-items:center;gap:9px;min-width:0">
@@ -1776,6 +1814,9 @@ function renderCreditCards() {
   const totalLimit = list.reduce((s, d) => s + d.granted, 0);
   const totalAvail = list.reduce((s, d) => s + Math.max(0, d.granted - d.remain), 0);
 
+  const totalUtilPct = totalLimit > 0 ? Math.min(100, (totalDebt / totalLimit) * 100) : 0;
+  const totalUtilColor = totalUtilPct >= 80 ? 'var(--danger)' : (totalUtilPct >= 50 ? 'var(--amber)' : 'var(--emerald-soft)');
+
   return `
     <div class="bento-card warm">
       <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px">
@@ -1792,16 +1833,25 @@ function renderCreditCards() {
         <div class="sub-tile"><div class="sub-tile-lbl">信用总额度</div><div class="sub-tile-val num">${fmt(totalLimit)}</div></div>
         <div class="sub-tile"><div class="sub-tile-lbl">总剩余可用额度</div><div class="sub-tile-val num" style="color:var(--emerald-soft)">${fmt(totalAvail)}</div></div>
       </div>
+      <div style="margin-top:11px;padding-top:10px;border-top:1px solid var(--border)">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;margin-bottom:5px">
+          <span style="color:var(--text-2)">总额度使用比例</span>
+          <span class="num" style="color:${totalUtilColor};font-weight:800">${totalUtilPct.toFixed(1)}%</span>
+        </div>
+        <div class="progress-track" style="margin:0;height:6px"><div class="progress-fill" style="width:${Math.max(2, totalUtilPct)}%;background:${totalUtilColor}"></div></div>
+      </div>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin:0 4px 10px">
       <span>按最近还款时间排列 · 左滑卡片可删除</span><span>共 ${list.length} 张</span>
     </div>
     ${list.map(d => {
-      const inst = instMap[d.inst] || INSTITUTIONS[0];
+      const inst = getDebtInstMeta(d);
       const avail = Math.max(0, d.granted - d.remain);
       const days = daysUntil(d.repayDay, d.paid);
       const badgeText = d.paid ? '本月已还' : (days === 0 ? '今日到期' : (days === 1 ? '明日到期' : `${days}天后还`));
       const pct = Math.min(100, (d.remain / Math.max(1, d.granted)) * 100);
+      const utilColor = pct >= 80 ? '#FCA5A5' : (pct >= 50 ? '#FDE68A' : '#6EE7B7');
+      const utilTextColor = isColoredCardBg(d) ? utilColor : (pct >= 80 ? 'var(--danger)' : (pct >= 50 ? 'var(--amber)' : 'var(--emerald-soft)'));
       return `
         <div class="swipe-wrap" data-swipe-id="${d.id}">
           <div class="swipe-del-bg"><button class="swipe-del-btn" onclick="deleteDebt(${d.id})">${ICO_TRASH}<span>删除</span></button></div>
@@ -1809,7 +1859,7 @@ function renderCreditCards() {
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px">
               <div style="display:flex;align-items:center;gap:9px;min-width:0">${bankCircleIconHTML(d)}<span style="font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.title}</span></div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-                <button class="palette-toggle-btn" title="编辑卡片与自定义底色" onclick="openEditDebtModal(${d.id})">${ICO_PALETTE}</button>
+                <button class="palette-toggle-btn" title="编辑卡片与自定义外观" onclick="openEditDebtModal(${d.id})">${ICO_PALETTE}</button>
                 <span class="pill-btn ${d.paid ? 'repay-jade-done' : (days <= 3 ? 'danger-soft' : 'amber-soft')}">${badgeText}</span>
               </div>
             </div>
@@ -1819,9 +1869,13 @@ function renderCreditCards() {
               <div><div class="info-cell-lbl">当前欠款（自动）</div><div class="info-cell-val num" style="color:var(--danger)">${fmt(d.remain)}</div></div>
               <div style="text-align:right"><div class="info-cell-lbl">本期应还</div><div class="info-cell-val num" style="color:var(--amber)">${fmt(d.monthly)}</div></div>
             </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${Math.max(4, pct)}%;background:${inst.official || inst.color}"></div></div>
+            <div class="card-util-row">
+              <span>额度使用比例</span>
+              <span class="num" style="color:${utilTextColor};font-weight:800">${pct.toFixed(1)}%</span>
+            </div>
+            <div class="progress-track" style="margin:0 0 9px"><div class="progress-fill" style="width:${Math.max(3, pct)}%;background:${inst.official || inst.color}"></div></div>
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:11px;color:var(--text-3)">账单日 每月${d.stmtDay}日 · 还款日 每月${d.repayDay}日</span>
+              <span class="card-footer-meta">账单日 每月${d.stmtDay}日 · 还款日 每月${d.repayDay}日</span>
               <button class="pill-btn ${d.paid ? 'repay-jade-done' : 'repay-jade'}" onclick="togglePaid(${d.id})">${d.paid ? '✓ 已还' : '标为已还'}</button>
             </div>
           </div>
@@ -1857,7 +1911,7 @@ function renderLoans() {
       <span>按最近还款时间排列 · 左滑卡片可删除</span><span>共 ${list.length} 笔</span>
     </div>
     ${list.map(d => {
-      const inst = instMap[d.inst] || INSTITUTIONS[0];
+      const inst = getDebtInstMeta(d);
       const days = daysUntil(d.repayDay, d.paid);
       const badgeText = d.paid ? '本月已还' : (days === 0 ? '今日到期' : (days === 1 ? '明日到期' : `${days}天后还`));
       if (isInstallment) {
@@ -1892,7 +1946,7 @@ function renderLoans() {
               </div>
               <div class="progress-track"><div class="progress-fill" style="width:${Math.max(4, pct)}%;background:${inst.official || inst.color}"></div></div>
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:11px;color:var(--text-3)">${(REPAY_METHOD_META[d.repayMethod || 'equal_installment'] || REPAY_METHOD_META.equal_installment).label} · 每月${d.repayDay}日还</span>
+                <span class="card-footer-meta">${(REPAY_METHOD_META[d.repayMethod || 'equal_installment'] || REPAY_METHOD_META.equal_installment).label} · 每月${d.repayDay}日还</span>
                 <button class="pill-btn ${d.paid ? 'repay-jade-done' : 'repay-jade'}" onclick="togglePaid(${d.id})">${d.paid ? '✓ 已还' : '标为已还'}</button>
               </div>
             </div>
@@ -1917,7 +1971,7 @@ function renderLoans() {
                 <div style="text-align:right"><div class="info-cell-lbl">年化利率</div><div class="info-cell-val num">${(d.rate || 0).toFixed(2)}%</div></div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:11px;padding-top:9px;border-top:1px solid var(--border)">
-                <span style="font-size:11px;color:var(--text-3)">每月付息日：每月 ${d.repayDay} 日</span>
+                <span class="card-footer-meta">每月付息日：每月 ${d.repayDay} 日</span>
                 <button class="pill-btn ${d.paid ? 'repay-jade-done' : 'repay-jade'}" onclick="togglePaid(${d.id})">${d.paid ? '✓ 本月已付息' : '标已付息'}</button>
               </div>
             </div>
@@ -2251,6 +2305,15 @@ function renderInstSuggestList(query) {
 }
 
 function selectInstitution(instId) {
+  const prevMeta = getInstMeta(state.addForm.inst);
+  const nextMeta = getInstMeta(instId);
+  if (state.addForm.title) {
+    if (state.addForm.title.includes(prevMeta.name)) {
+      state.addForm.title = state.addForm.title.replace(prevMeta.name, nextMeta.name);
+    } else if (state.addForm.title.includes(prevMeta.tag)) {
+      state.addForm.title = state.addForm.title.replace(prevMeta.tag, nextMeta.tag);
+    }
+  }
   state.addForm.inst = instId;
   if (!state.addForm.customIcon) state.addForm.logoId = instId;
   state.instSearchQuery = '';
@@ -2445,7 +2508,7 @@ function renderAddDebtBody() {
 
   document.getElementById('addDebtBody').innerHTML = `
     <div class="form-section">
-      <div class="form-sec-title"><span>基本信息与外观</span><span style="color:var(--text-3)">支持35家主流银行/机构</span></div>
+      <div class="form-sec-title"><span>基本信息与外观</span><span style="color:var(--text-3)">支持 ${INSTITUTIONS.length} 家主流银行/机构</span></div>
       ${bankComboHTML}
       <div class="form-row" style="margin-top:10px"><label>${isCC ? '信用卡名称' : '贷款名称'}</label><input class="form-input" value="${f.title}" placeholder="${instMeta.tag}${f.mode}" oninput="state.addForm.title=this.value" /></div>
       ${appearanceHTML}
@@ -2519,7 +2582,7 @@ function saveNewDebt() {
     repayMethod: f.mode === '分期贷款' ? (f.repayMethod || 'equal_installment') : undefined,
     granted: grantedVal, remain: remainVal, monthly: parseFloat(f.monthly) || 0,
     rate: parseFloat(f.rate) || 0, totalP: parseInt(f.totalP) || 12, paidP: parseInt(f.paidP) || 0,
-    repayDay: f.repayDay, stmtDay: f.mode === '信用卡' ? f.stmtDay : undefined,
+    repayDay: Number(f.repayDay) || 15, stmtDay: f.mode === '信用卡' ? (Number(f.stmtDay) || 5) : undefined,
     disburseDate: f.disburseDate, maturityDate: f.maturityDate
   };
   if (state.editingDebtId) {
